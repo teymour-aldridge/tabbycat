@@ -1,104 +1,34 @@
 <script setup>
 import SvgIcon from '../components/SvgIcon.vue'
-import { createPopper } from '@popperjs/core'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePopoverManager } from '../composables/usePopoverManager.js'
-// Inheriting components should provide a getPopOverTitle() method
-// Along with providing an element with the "popover-raw" class as a direct
-// descendent of the component's root template
-// They can then trigger showPopover; ie "@mouseover="showPopover''
-// Note that once triggered, it will handle its own show/hide events
-//
 
 defineProps({
   cellData: Object,
 })
 
-const { registerPopover, shouldHidePopover, activePopoverUid } = usePopoverManager()
-
-const container = ref(null)
-const popover = ref(null)
-
-const showingPopOver = ref(false)
-const hoveringPopOver = ref(false)
-const popperInstance = ref(null)
-const uid = ref(Math.floor(Math.random() * 1000000))
-
-const setHoveringPopOver = (value) => {
-  hoveringPopOver.value = value
-}
-
-const hidePopOver = (force = false) => {
-  if (!hoveringPopOver.value || force) {
-    showingPopOver.value = false
-    hoveringPopOver.value = false
-  }
-}
-
-const togglePopOver = (event) => {
-  if (event && (event.pointerType === 'touch' || event.pointerType === 'pen')) {
-    if (showingPopOver.value) {
-      setTimeout(() => hidePopOver(), 150)
-    } else {
-      showingPopOver.value = true
-    }
-  }
-}
-
-const showPopOver = () => {
-  registerPopover(uid.value)
-  popperInstance.value?.setOptions?.({ placement: 'bottom' })
-  showingPopOver.value = true
-}
-
-watch(activePopoverUid, () => {
-  if (shouldHidePopover(uid.value)) {
-    hidePopOver(true)
-  }
-})
-
-onMounted(() => {
-  popperInstance.value = createPopper(container.value, popover.value, {
-    placement: 'right-end',
-    strategy: 'fixed',
-    modifiers: [
-      {
-        name: 'offset',
-        options: {
-          offset: [10, -20],
-        },
-      },
-    ],
-  })
-})
-
-onBeforeUnmount(() => {
-  popperInstance.value?.destroy?.()
-})
+const { container, popover, placement, open, close, toggle } = usePopoverManager()
 </script>
 
 <template>
   <div
     ref="container"
     class="touch-target"
-    @pointerup="togglePopOver"
+    @pointerup="toggle"
   >
     <div
       class="hover-target"
-      @mouseenter="showPopOver"
-      @mouseleave="hidePopOver"
+      @pointerenter="$event.pointerType === 'mouse' && open('bottom')"
+      @pointerleave="$event.pointerType === 'mouse' && close()"
     >
       <slot>
         {{ cellData.content }}
       </slot>
 
       <div
-        v-show="showingPopOver"
+        v-if="placement"
         ref="popover"
         class="popover bs-popover-bottom"
         role="tooltip"
-        @mouseenter="setHoveringPopOver(true)"
-        @mouseleave="setHoveringPopOver(false); hidePopOver()"
       >
         <div class="popover-header d-flex">
           <h6
@@ -108,8 +38,8 @@ onBeforeUnmount(() => {
           />
           <div
             class="popover-close"
-            @click="hidePopOver(true)"
-            @tap="hidePopOver(true)"
+            @click="close"
+            @tap="close"
           >
             <svg-icon
               name="x"
